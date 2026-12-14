@@ -56,19 +56,7 @@ Xem chi tiết kiến trúc, sơ đồ luồng Mermaid, cơ chế tạo/xác th�
 
 ---
 
-## 4. Ảnh chụp kết quả kiểm thử (`docs/screenshots/`)
-
-Hiện thư mục `docs/screenshots/` chưa có file ảnh nào trong repository. Khi chụp xong, lưu ảnh vào `docs/screenshots/` và chèn vào mục này:
-- `01-mvn-test.png` — Kết quả chạy `mvn clean test` (7/7 pass)
-- `02-postman-signup-login.png` — Postman `POST /auth/signup` và `POST /auth/login` (kèm cookie `refresh_token` HttpOnly)
-- `03-postman-users-me.png` — Postman `GET /users/me` (403 khi không token, 200 khi đúng token, 401 khi sai/hết hạn)
-- `04-postman-refresh-reuse.png` — Postman `POST /auth/refresh` xoay vòng và phát hiện dùng lại refresh token cũ (401)
-- `05-postman-logout.png` — Postman `POST /auth/logout` / `POST /auth/logout-all` và kiểm tra token bị từ chối (401)
-- `06-ui-login-profile.png` — Giao diện trình duyệt `/login` và `/user/profile` trên `http://localhost:8005`
-
----
-
-## 5. Điểm khác so với slide
+## 4. Điểm khác so với slide
 
 1. **`User.images` bị `null` khi signup:** Gán mặc định `/images/default-avatar.png` và bổ sung file ảnh thật trong `static/images/`.
 2. **Hard-code hạn JWT 30 giờ:** Dùng `security.jwt.expiration-time` (`3600000 ms` = 1 giờ) khớp với `expiresIn`.
