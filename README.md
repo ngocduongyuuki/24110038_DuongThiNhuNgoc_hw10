@@ -12,7 +12,7 @@
 - **Ngôn ngữ & Build:** Java 17+, Apache Maven
 - **Framework:** Spring Boot `3.5.16`, Spring Security 6, Spring Web, Spring Data JPA, Thymeleaf
 - **Thư viện JWT:** `com.nimbusds:nimbus-jose-jwt` `10.11.1` (Giai đoạn 1 dùng `io.jsonwebtoken:jjwt-*` `0.12.6`)
-- **Cơ sở dữ liệu:** MySQL (`jwt_springboot3`) cho môi trường chạy thật; H2 in-memory (`MODE=MySQL`) cho integration test
+- **Cơ sở dữ liệu:** SQL Server 2022 (`MSSQL$SQL2022`, `mssql-jdbc`, database `jwt_springboot3`) cho môi trường chạy thật; H2 in-memory cho integration test
 - **Giao diện:** Thymeleaf, Bootstrap 5.2.3, jQuery 3.7.1
 - **Kiểm thử:** JUnit 5, MockMvc, `spring-security-test`, H2
 
@@ -24,8 +24,8 @@ Không hard-code mật khẩu DB hoặc `JWT_SECRET` trong mã nguồn. Xem mẫ
 
 | Biến môi trường | Bắt buộc | Mặc định | Mô tả |
 | --- | :---: | --- | --- |
-| `DB_USERNAME` | Có | — | Tên đăng nhập MySQL |
-| `DB_PASSWORD` | Có | — | Mật khẩu MySQL |
+| `DB_USERNAME` | Có | — | Tên đăng nhập SQL Server (ví dụ `sa`) |
+| `DB_PASSWORD` | Có | — | Mật khẩu SQL Server |
 | `JWT_SECRET` | Có | — | Chuỗi Base64 ngẫu nhiên tối thiểu 32 byte (256 bit) dùng để ký HS256 |
 | `JWT_COOKIE_SECURE` | Không | `false` | Đặt `false` khi chạy `http://localhost:8005`, đặt `true` khi chạy HTTPS production |
 
@@ -38,17 +38,18 @@ openssl rand -base64 48
 
 ## 3. Hướng dẫn cài đặt và chạy
 
-### 3.1. Chuẩn bị MySQL
-Tạo database `jwt_springboot3` trên MySQL (hoặc để Hibernate tự tạo với `createDatabaseIfNotExist=true`):
+### 3.1. Chuẩn bị SQL Server 2022
+Bật TCP/IP (cổng `56562` trên instance `SQL2022`) và SQL Server Authentication, sau đó tạo database `jwt_springboot3`:
 ```sql
-CREATE DATABASE IF NOT EXISTS jwt_springboot3 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+IF DB_ID('jwt_springboot3') IS NULL
+    CREATE DATABASE [jwt_springboot3];
 ```
 
 ### 3.2. Thiết lập biến môi trường & chạy ứng dụng (cổng `8005`)
 Trên **Windows PowerShell**:
 ```powershell
-$env:DB_USERNAME="root"
-$env:DB_PASSWORD="your_mysql_password"
+$env:DB_USERNAME="sa"
+$env:DB_PASSWORD="your_sqlserver_password"
 $env:JWT_SECRET="<chuoi_base64_tu_openssl_rand>"
 $env:JWT_COOKIE_SECURE="false"
 mvn spring-boot:run
@@ -56,8 +57,8 @@ mvn spring-boot:run
 
 Trên **Linux / macOS**:
 ```bash
-export DB_USERNAME=root
-export DB_PASSWORD=your_mysql_password
+export DB_USERNAME=sa
+export DB_PASSWORD=your_sqlserver_password
 export JWT_SECRET="$(openssl rand -base64 48)"
 export JWT_COOKIE_SECURE=false
 mvn spring-boot:run
@@ -106,7 +107,7 @@ sequenceDiagram
     participant F as JwtAuthenticationFilter
     participant C as AuthenticationController
     participant S as RefreshTokenService / JwtService
-    participant DB as MySQL (users, refresh_tokens, revoked_access_tokens)
+    participant DB as SQL Server (users, refresh_tokens, revoked_access_tokens)
 
     Note over B,DB: 1. Luồng đăng nhập (Login)
     B->>C: POST /auth/login {email, password}
@@ -189,6 +190,7 @@ So với mã nguồn trong slide bài giảng (slide 15–34), dự án đã s�
 8. **`AntPathRequestMatcher` bị deprecated trên Spring Security 6.5:** Đã thay bằng string matcher `"/images/**"`, `"/js/**"` trong `SecurityConfiguration`, giữ nguyên quyền truy cập.
 9. **Đăng ký trùng email trả lỗi `500`:** Đã kiểm tra trùng email trong `AuthenticationService.signup` và xử lý `DuplicateEmailException` / `DataIntegrityViolationException` trả về `409 Conflict`.
 10. **Bảo mật cấu hình & nâng cấp Giai đoạn 2–3:** Không commit mật khẩu DB hay `JWT_SECRET` (dùng biến môi trường), không in stack trace / token / mật khẩu ra log, thay `jjwt` bằng `nimbus-jose-jwt 10.11.1`, và bổ sung đầy đủ Refresh Token rotation + thu hồi token trong database.
+11. **Đổi hệ quản trị cơ sở dữ liệu từ MySQL sang SQL Server 2022 (`MSSQL$SQL2022`):** Do môi trường máy cài sẵn SQL Server 2022 (không có MySQL), dự án thay driver `mysql-connector-j` sang `com.microsoft.sqlserver:mssql-jdbc` và cấu hình JDBC URL `jdbc:sqlserver://localhost:56562;databaseName=jwt_springboot3;encrypt=true;trustServerCertificate=true`. Các cột `nvarchar(50)` / `nvarchar(500)` trong entity `User` tương thích trực tiếp với SQL Server; toàn bộ logic JWT và bộ integration test H2 giữ nguyên.
 
 ---
 
@@ -207,7 +209,7 @@ Import file [`postman/JWT_springboot3.postman_collection.json`](postman/JWT_spri
 
 ## 9. Ảnh chụp kết quả kiểm thử
 
-Sau khi chạy ứng dụng với MySQL trên `http://localhost:8005`, chụp và đính kèm các ảnh minh chứng sau (lưu vào thư mục `docs/screenshots/`):
+Sau khi chạy ứng dụng với SQL Server 2022 trên `http://localhost:8005`, chụp và đính kèm các ảnh minh chứng sau (lưu vào thư mục `docs/screenshots/`):
 
 1. `docs/screenshots/01-mvn-test.png` — Kết quả chạy `mvn clean test` (7/7 integration tests pass).
 2. `docs/screenshots/02-postman-signup-login.png` — Postman gọi `POST /auth/signup` (200, không lộ password) và `POST /auth/login` (200, kèm cookie `refresh_token` HttpOnly).
