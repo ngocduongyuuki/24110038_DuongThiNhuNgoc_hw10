@@ -24,6 +24,7 @@ Không hard-code mật khẩu DB hoặc `JWT_SECRET` trong mã nguồn. Xem mẫ
 
 | Biến môi trường | Bắt buộc | Mặc định | Mô tả |
 | --- | :---: | --- | --- |
+| `DB_URL` | Có | — | JDBC URL kết nối SQL Server (ví dụ `jdbc:sqlserver://localhost:56562;databaseName=jwt_springboot3;encrypt=true;trustServerCertificate=true`) |
 | `DB_USERNAME` | Có | — | Tên đăng nhập SQL Server (ví dụ `sa`) |
 | `DB_PASSWORD` | Có | — | Mật khẩu SQL Server |
 | `JWT_SECRET` | Có | — | Chuỗi Base64 ngẫu nhiên tối thiểu 32 byte (256 bit) dùng để ký HS256 |
@@ -38,16 +39,25 @@ openssl rand -base64 48
 
 ## 3. Hướng dẫn cài đặt và chạy
 
-### 3.1. Chuẩn bị SQL Server 2022
-Bật TCP/IP (cổng `56562` trên instance `SQL2022`) và SQL Server Authentication, sau đó tạo database `jwt_springboot3`:
+### 3.1. Chuẩn bị SQL Server 2022 & xem cổng kết nối
+Bật TCP/IP và SQL Server Authentication, sau đó tạo database `jwt_springboot3`:
 ```sql
 IF DB_ID('jwt_springboot3') IS NULL
     CREATE DATABASE [jwt_springboot3];
 ```
 
+**Cách xem lại cổng TCP của instance `SQL2022`:**
+- **Cách 1 (SQL Server Configuration Manager):** Mở *SQL Server Configuration Manager* -> *SQL Server Network Configuration* -> *Protocols for SQL2022* -> nhấp đúp *TCP/IP* -> tab *IP Addresses* -> kéo xuống mục **IPAll**: xem `TCP Port` (cổng tĩnh) và `TCP Dynamic Ports` (cổng động). Nếu muốn cố định cổng, xóa giá trị ở `TCP Dynamic Ports`, nhập cổng cố định vào `TCP Port` rồi khởi động lại service `SQL Server (SQL2022)`.
+- **Cách 2 (PowerShell):**
+```powershell
+$inst = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\Instance Names\SQL").SQL2022
+Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\$inst\MSSQLServer\SuperSocketNetLib\Tcp\IPAll" | Select-Object TcpPort, TcpDynamicPorts
+```
+
 ### 3.2. Thiết lập biến môi trường & chạy ứng dụng (cổng `8005`)
 Trên **Windows PowerShell**:
 ```powershell
+$env:DB_URL="jdbc:sqlserver://localhost:56562;databaseName=jwt_springboot3;encrypt=true;trustServerCertificate=true"
 $env:DB_USERNAME="sa"
 $env:DB_PASSWORD="your_sqlserver_password"
 $env:JWT_SECRET="<chuoi_base64_tu_openssl_rand>"
@@ -57,6 +67,7 @@ mvn spring-boot:run
 
 Trên **Linux / macOS**:
 ```bash
+export DB_URL="jdbc:sqlserver://localhost:56562;databaseName=jwt_springboot3;encrypt=true;trustServerCertificate=true"
 export DB_USERNAME=sa
 export DB_PASSWORD=your_sqlserver_password
 export JWT_SECRET="$(openssl rand -base64 48)"
@@ -190,7 +201,7 @@ So với mã nguồn trong slide bài giảng (slide 15–34), dự án đã s�
 8. **`AntPathRequestMatcher` bị deprecated trên Spring Security 6.5:** Đã thay bằng string matcher `"/images/**"`, `"/js/**"` trong `SecurityConfiguration`, giữ nguyên quyền truy cập.
 9. **Đăng ký trùng email trả lỗi `500`:** Đã kiểm tra trùng email trong `AuthenticationService.signup` và xử lý `DuplicateEmailException` / `DataIntegrityViolationException` trả về `409 Conflict`.
 10. **Bảo mật cấu hình & nâng cấp Giai đoạn 2–3:** Không commit mật khẩu DB hay `JWT_SECRET` (dùng biến môi trường), không in stack trace / token / mật khẩu ra log, thay `jjwt` bằng `nimbus-jose-jwt 10.11.1`, và bổ sung đầy đủ Refresh Token rotation + thu hồi token trong database.
-11. **Đổi hệ quản trị cơ sở dữ liệu từ MySQL sang SQL Server 2022 (`MSSQL$SQL2022`):** Do môi trường máy cài sẵn SQL Server 2022 (không có MySQL), dự án thay driver `mysql-connector-j` sang `com.microsoft.sqlserver:mssql-jdbc` và cấu hình JDBC URL `jdbc:sqlserver://localhost:56562;databaseName=jwt_springboot3;encrypt=true;trustServerCertificate=true`. Các cột `nvarchar(50)` / `nvarchar(500)` trong entity `User` tương thích trực tiếp với SQL Server; toàn bộ logic JWT và bộ integration test H2 giữ nguyên.
+11. **Đổi hệ quản trị cơ sở dữ liệu từ MySQL sang SQL Server 2022 (`MSSQL$SQL2022`):** Do môi trường máy cài sẵn SQL Server 2022 (không có MySQL), dự án thay driver `mysql-connector-j` sang `com.microsoft.sqlserver:mssql-jdbc` và đọc JDBC URL từ biến môi trường `${DB_URL}`. Các cột `nvarchar(50)` / `nvarchar(500)` trong entity `User` tương thích trực tiếp với SQL Server; toàn bộ logic JWT và bộ integration test H2 giữ nguyên.
 
 ---
 

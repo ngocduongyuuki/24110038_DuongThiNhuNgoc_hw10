@@ -16,6 +16,11 @@ $(document).ready(function () {
                 $('#feedback').text('');
             },
             error: function (e) {
+                if (e.status === 403) {
+                    localStorage.clear();
+                    window.location.href = '/login';
+                    return;
+                }
                 if (e.status === 401 && !hasRetried) {
                     $.ajax({
                         type: 'POST',
