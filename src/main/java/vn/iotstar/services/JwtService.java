@@ -141,9 +141,12 @@ public class JwtService {
                 throw new JwtAuthenticationException("Invalid JWT issuer");
             }
 
-            // 6. Verify subject exists
+            // 6. Verify subject and jti exist
             if (claims.getSubject() == null || claims.getSubject().isBlank()) {
                 throw new JwtAuthenticationException("Missing JWT subject");
+            }
+            if (claims.getJWTID() == null || claims.getJWTID().isBlank()) {
+                throw new JwtAuthenticationException("Missing JWT id (jti)");
             }
 
             return claims;

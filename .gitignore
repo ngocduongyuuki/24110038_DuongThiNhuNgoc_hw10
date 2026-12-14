@@ -22,5 +22,6 @@ target/
 .DS_Store
 Thumbs.db
 
-# Lecture PDFs
+# Lecture PDFs & DB backups
 docs/*.pdf
+*.bak
