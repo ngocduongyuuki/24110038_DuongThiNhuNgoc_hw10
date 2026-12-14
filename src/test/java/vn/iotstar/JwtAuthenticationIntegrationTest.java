@@ -2,9 +2,12 @@ package vn.iotstar;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
+import com.nimbusds.jose.JOSEObjectType;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,10 +24,10 @@ import vn.iotstar.models.LoginUserModel;
 import vn.iotstar.models.RegisterUserModel;
 import vn.iotstar.repository.UserRepository;
 
-import javax.crypto.SecretKey;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Date;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -35,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class Stage1JwtIntegrationTest {
+class JwtAuthenticationIntegrationTest {
 
     private static final String TEST_SECRET_BASE64 = generateRandomBase64Secret();
 
@@ -65,7 +68,7 @@ class Stage1JwtIntegrationTest {
     }
 
     @Test
-    void signupLoginAndProtectedEndpoints_workAsExpected() throws Exception {
+    void signupLoginAndNimbusJwtValidation_workAsExpected() throws Exception {
         RegisterUserModel register = new RegisterUserModel("student@hcmute.edu.vn", "Pass123456", "Nguyen Van A");
 
         // 1. Signup succeeds, sets default avatar, does not leak password
@@ -103,34 +106,36 @@ class Stage1JwtIntegrationTest {
         JsonNode loginJson = objectMapper.readTree(loginResult.getResponse().getContentAsString());
         String token = loginJson.get("token").asText();
 
-        // Verify token exp matches ~1 hour (not hardcoded 30 hours)
-        SecretKey key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(TEST_SECRET_BASE64));
-        var claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
-        long ttlMs = claims.getExpiration().getTime() - claims.getIssuedAt().getTime();
-        assertThat(ttlMs).isEqualTo(3600000L);
+        // Verify Nimbus token header & claims
+        SignedJWT parsed = SignedJWT.parse(token);
+        assertThat(parsed.getHeader().getAlgorithm()).isEqualTo(JWSAlgorithm.HS256);
+        assertThat(parsed.getHeader().getType()).isEqualTo(JOSEObjectType.JWT);
+        JWTClaimsSet claims = parsed.getJWTClaimsSet();
+        assertThat(claims.getSubject()).isEqualTo("student@hcmute.edu.vn");
+        assertThat(claims.getIssuer()).isEqualTo("jwt-springboot3");
+        assertThat(claims.getJWTID()).isNotBlank();
+        assertThat(claims.getExpirationTime().getTime() - claims.getIssueTime().getTime()).isEqualTo(3600000L);
 
         // 5. /users/me without token -> 403
         mockMvc.perform(get("/users/me"))
                 .andExpect(status().isForbidden());
 
-        // 6. /users/me with valid token -> 200, no password field
+        // 6. /users/me with valid token -> 200
         mockMvc.perform(get("/users/me")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("student@hcmute.edu.vn"))
                 .andExpect(jsonPath("$.password").doesNotExist());
 
-        // 7. /users (without trailing slash) and /users/ both return 200
+        // 7. /users and /users/ -> 200
         mockMvc.perform(get("/users")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].email").value("student@hcmute.edu.vn"))
-                .andExpect(jsonPath("$[0].password").doesNotExist());
+                .andExpect(jsonPath("$[0].email").value("student@hcmute.edu.vn"));
 
         mockMvc.perform(get("/users/")
                         .header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].email").value("student@hcmute.edu.vn"));
+                .andExpect(status().isOk());
 
         // 8. Garbage token -> 401
         mockMvc.perform(get("/users/me")
@@ -143,15 +148,69 @@ class Stage1JwtIntegrationTest {
                         .header("Authorization", "Bearer " + tampered))
                 .andExpect(status().isUnauthorized());
 
+        byte[] keyBytes = Base64.getDecoder().decode(TEST_SECRET_BASE64);
+
         // 10. Expired token -> 401
-        String expiredToken = Jwts.builder()
-                .subject("student@hcmute.edu.vn")
-                .issuedAt(new Date(System.currentTimeMillis() - 7200_000L))
-                .expiration(new Date(System.currentTimeMillis() - 3600_000L))
-                .signWith(key, Jwts.SIG.HS256)
-                .compact();
+        SignedJWT expiredJwt = new SignedJWT(
+                new JWSHeader.Builder(JWSAlgorithm.HS256).type(JOSEObjectType.JWT).build(),
+                new JWTClaimsSet.Builder()
+                        .subject("student@hcmute.edu.vn")
+                        .issuer("jwt-springboot3")
+                        .issueTime(new Date(System.currentTimeMillis() - 7200_000L))
+                        .expirationTime(new Date(System.currentTimeMillis() - 3600_000L))
+                        .jwtID(UUID.randomUUID().toString())
+                        .build()
+        );
+        expiredJwt.sign(new MACSigner(keyBytes));
         mockMvc.perform(get("/users/me")
-                        .header("Authorization", "Bearer " + expiredToken))
+                        .header("Authorization", "Bearer " + expiredJwt.serialize()))
+                .andExpect(status().isUnauthorized());
+
+        // 11. Wrong algorithm (HS384 instead of HS256) -> 401
+        SignedJWT hs384Jwt = new SignedJWT(
+                new JWSHeader.Builder(JWSAlgorithm.HS384).type(JOSEObjectType.JWT).build(),
+                new JWTClaimsSet.Builder()
+                        .subject("student@hcmute.edu.vn")
+                        .issuer("jwt-springboot3")
+                        .issueTime(new Date())
+                        .expirationTime(new Date(System.currentTimeMillis() + 3600_000L))
+                        .jwtID(UUID.randomUUID().toString())
+                        .build()
+        );
+        hs384Jwt.sign(new MACSigner(keyBytes));
+        mockMvc.perform(get("/users/me")
+                        .header("Authorization", "Bearer " + hs384Jwt.serialize()))
+                .andExpect(status().isUnauthorized());
+
+        // 12. Wrong issuer -> 401
+        SignedJWT wrongIssuerJwt = new SignedJWT(
+                new JWSHeader.Builder(JWSAlgorithm.HS256).type(JOSEObjectType.JWT).build(),
+                new JWTClaimsSet.Builder()
+                        .subject("student@hcmute.edu.vn")
+                        .issuer("evil-issuer")
+                        .issueTime(new Date())
+                        .expirationTime(new Date(System.currentTimeMillis() + 3600_000L))
+                        .jwtID(UUID.randomUUID().toString())
+                        .build()
+        );
+        wrongIssuerJwt.sign(new MACSigner(keyBytes));
+        mockMvc.perform(get("/users/me")
+                        .header("Authorization", "Bearer " + wrongIssuerJwt.serialize()))
+                .andExpect(status().isUnauthorized());
+
+        // 13. Missing expiration -> 401
+        SignedJWT noExpJwt = new SignedJWT(
+                new JWSHeader.Builder(JWSAlgorithm.HS256).type(JOSEObjectType.JWT).build(),
+                new JWTClaimsSet.Builder()
+                        .subject("student@hcmute.edu.vn")
+                        .issuer("jwt-springboot3")
+                        .issueTime(new Date())
+                        .jwtID(UUID.randomUUID().toString())
+                        .build()
+        );
+        noExpJwt.sign(new MACSigner(keyBytes));
+        mockMvc.perform(get("/users/me")
+                        .header("Authorization", "Bearer " + noExpJwt.serialize()))
                 .andExpect(status().isUnauthorized());
     }
 

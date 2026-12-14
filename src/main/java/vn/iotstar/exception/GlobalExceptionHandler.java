@@ -1,9 +1,5 @@
 package vn.iotstar.exception;
 
-import io.jsonwebtoken.ExpiredJwtException;
-import io.jsonwebtoken.JwtException;
-import io.jsonwebtoken.MalformedJwtException;
-import io.jsonwebtoken.security.SignatureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -32,15 +28,9 @@ public class GlobalExceptionHandler {
         } else if (exception instanceof AccessDeniedException) {
             errorDetail = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(403), exception.getMessage());
             errorDetail.setProperty("description", "You are not authorized to access this resource");
-        } else if (exception instanceof SignatureException) {
-            errorDetail = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(401), "Invalid JWT signature");
-            errorDetail.setProperty("description", "The JWT signature is invalid");
-        } else if (exception instanceof ExpiredJwtException) {
-            errorDetail = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(401), "JWT token has expired");
-            errorDetail.setProperty("description", "The JWT token has expired");
-        } else if (exception instanceof MalformedJwtException || exception instanceof JwtException) {
-            errorDetail = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(401), "Invalid JWT token");
-            errorDetail.setProperty("description", "The JWT token is malformed or invalid");
+        } else if (exception instanceof JwtAuthenticationException) {
+            errorDetail = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(401), exception.getMessage());
+            errorDetail.setProperty("description", exception.getMessage());
         } else if (exception instanceof DuplicateEmailException || exception instanceof DataIntegrityViolationException) {
             errorDetail = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(409), "Email already exists");
             errorDetail.setProperty("description", "An account with this email already exists");
