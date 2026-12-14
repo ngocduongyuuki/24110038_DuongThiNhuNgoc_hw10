@@ -414,6 +414,7 @@ class JwtAuthenticationIntegrationTest {
         mockMvc.perform(get("/login")).andExpect(status().isOk());
         mockMvc.perform(get("/user/profile")).andExpect(status().isOk());
         mockMvc.perform(get("/images/default-avatar.png")).andExpect(status().isOk());
+        mockMvc.perform(get("/css/style.css")).andExpect(status().isOk());
         mockMvc.perform(get("/js/mainjs.js")).andExpect(status().isOk());
     }
 }

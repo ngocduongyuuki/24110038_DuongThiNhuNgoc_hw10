@@ -1,0 +1,137 @@
+:root {
+    --app-bg-start: #f0f4ff;
+    --app-bg-end: #e6eefc;
+    --app-primary: #1e40af;
+    --app-primary-hover: #1d4ed8;
+    --app-card-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+}
+
+html,
+body {
+    min-height: 100%;
+}
+
+body.auth-page {
+    min-height: 100vh;
+    background: linear-gradient(135deg, var(--app-bg-start) 0%, var(--app-bg-end) 100%);
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.25rem;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 440px;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    border-radius: 1rem;
+    box-shadow: var(--app-card-shadow);
+    background-color: #ffffff;
+}
+
+.profile-card {
+    width: 100%;
+    max-width: 520px;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    border-radius: 1rem;
+    box-shadow: var(--app-card-shadow);
+    background-color: #ffffff;
+}
+
+.auth-title {
+    font-weight: 700;
+    color: #0f172a;
+    letter-spacing: -0.01em;
+}
+
+.auth-subtitle {
+    color: #64748b;
+    font-size: 0.925rem;
+}
+
+.btn-app-primary {
+    background-color: var(--app-primary);
+    border-color: var(--app-primary);
+    color: #ffffff;
+    font-weight: 600;
+    padding: 0.65rem 1.25rem;
+    border-radius: 0.6rem;
+}
+
+.btn-app-primary:hover,
+.btn-app-primary:focus {
+    background-color: var(--app-primary-hover);
+    border-color: var(--app-primary-hover);
+    color: #ffffff;
+}
+
+.form-control {
+    border-radius: 0.6rem;
+    padding: 0.65rem 0.9rem;
+}
+
+.form-control:focus {
+    border-color: var(--app-primary);
+    box-shadow: 0 0 0 0.2rem rgba(30, 64, 175, 0.15);
+}
+
+.profile-avatar {
+    width: 112px;
+    height: 112px;
+    object-fit: cover;
+    border: 4px solid #e0e7ff;
+    box-shadow: 0 6px 18px rgba(30, 64, 175, 0.14);
+    background-color: #e0e7ff;
+}
+
+.profile-info-list {
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    padding: 0.85rem 1rem;
+}
+
+.profile-info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 0.95rem;
+}
+
+.profile-info-row:last-child {
+    border-bottom: none;
+}
+
+.profile-info-label {
+    color: #64748b;
+    font-weight: 500;
+    flex-shrink: 0;
+}
+
+.profile-info-value {
+    color: #0f172a;
+    font-weight: 600;
+    text-align: right;
+    word-break: break-word;
+}
+
+@media (max-width: 576px) {
+    .auth-card .card-body,
+    .profile-card .card-body {
+        padding: 1.5rem !important;
+    }
+
+    .profile-info-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.2rem;
+    }
+
+    .profile-info-value {
+        text-align: left;
+    }
+}

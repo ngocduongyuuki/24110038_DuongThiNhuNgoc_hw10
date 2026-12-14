@@ -41,6 +41,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/login", "/login/**").permitAll()
                         .requestMatchers("/user/**").permitAll()
                         .requestMatchers("/images/**").permitAll()
+                        .requestMatchers("/css/**").permitAll()
                         .requestMatchers("/js/**").permitAll()
                         .anyRequest().authenticated()
                 )
