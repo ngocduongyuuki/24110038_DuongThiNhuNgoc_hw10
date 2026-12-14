@@ -1,9 +1,15 @@
 # JWT_springboot3 — Bài tập JWT (Lập trình Web - WEBPR330479)
 
-Ứng dụng demo xác thực và quản lý phiên người dùng bằng **JSON Web Token (JWT)** trên **Spring Boot 3.5.16** và **Spring Security 6**, được phát triển theo 3 giai đoạn gắn tag lần lượt:
-- `v1-jjwt`: Triển khai theo bài giảng sử dụng `jjwt 0.12.6` và khắc phục 9 lỗi trong slide.
-- `v2-nimbus`: Chuyển toàn bộ tạo và xác thực JWT sang **Nimbus JOSE + JWT 10.11.1**.
-- `v3-token-management`: Bổ sung **Refresh Token** (cookie `HttpOnly`, xoay vòng token, phát hiện dùng lại token thu hồi toàn bộ family, khóa đồng thời), **Blacklist Access Token** theo `jti` lưu trong database và job `@Scheduled` dọn bản ghi hết hạn.
+Ứng dụng demo xác thực và quản lý phiên người dùng bằng **JSON Web Token (JWT)** trên **Spring Boot 3.5.16** và **Spring Security 6**, được tổ chức thành 3 giai đoạn tương ứng với 3 nhánh và 3 tag:
+
+| Nhánh | Tag tương ứng | Nội dung | Cơ sở dữ liệu runtime |
+| --- | --- | --- | --- |
+| `phan1-jjwt` | `v1-jjwt` | Giai đoạn 1: Demo theo bài giảng dùng `jjwt 0.12.6` và sửa 9 lỗi trong slide | MySQL (`mysql-connector-j`) |
+| `phan2-nimbus` | `v2-nimbus` | Giai đoạn 2: Thay `jjwt` bằng **Nimbus JOSE + JWT 10.11.1** | MySQL (`mysql-connector-j`) |
+| `phan3-token` | `v3-token-management` | Giai đoạn 3: Bổ sung Refresh Token (cookie `HttpOnly`, rotation, reuse detection), Blacklist `jti`, Logout/Logout-All và `@Scheduled` cleanup | MySQL (`mysql-connector-j`) |
+| `main` | *(bản mới nhất)* | Đầy đủ tính năng Giai đoạn 3, chuyển datasource runtime sang SQL Server 2022 (`DB_URL`) và chuyển `/user/profile` về `/login` khi gặp `403` | SQL Server 2022 (`mssql-jdbc`) |
+
+> **Lưu ý:** 3 nhánh `phan1-jjwt`, `phan2-nimbus`, `phan3-token` giữ nguyên cấu hình **MySQL** theo đúng yêu cầu bài giảng, còn nhánh `main` sử dụng **SQL Server 2022** để chạy trực tiếp trên máy cục bộ. Bộ integration test trên tất cả các nhánh đều chạy bằng H2 (`mvn clean test`).
 
 ---
 
