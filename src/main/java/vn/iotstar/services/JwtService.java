@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import vn.iotstar.exception.JwtAuthenticationException;
 
 import java.text.ParseException;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
 import java.util.HashMap;
@@ -55,25 +56,37 @@ public class JwtService {
         return validateAndExtractClaims(token).getExpirationTime();
     }
 
+    public record GeneratedAccessToken(String token, String jti, Instant expiresAt) {
+    }
+
+    public GeneratedAccessToken generateAccessToken(UserDetails userDetails) {
+        return generateAccessToken(new HashMap<>(), userDetails);
+    }
+
+    public GeneratedAccessToken generateAccessToken(Map<String, Object> extraClaims, UserDetails userDetails) {
+        return buildAccessToken(extraClaims, userDetails, jwtExpiration);
+    }
+
     public String generateToken(UserDetails userDetails) {
-        return generateToken(new HashMap<>(), userDetails);
+        return generateAccessToken(new HashMap<>(), userDetails).token();
     }
 
     public String generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {
-        return buildToken(extraClaims, userDetails, jwtExpiration);
+        return generateAccessToken(extraClaims, userDetails).token();
     }
 
     public long getExpirationTime() {
         return jwtExpiration;
     }
 
-    private String buildToken(
+    private GeneratedAccessToken buildAccessToken(
             Map<String, Object> extraClaims,
             UserDetails userDetails,
             long expiration
     ) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + expiration);
+        String jti = UUID.randomUUID().toString();
 
         JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.HS256)
                 .type(JOSEObjectType.JWT)
@@ -84,7 +97,7 @@ public class JwtService {
                 .issuer(jwtIssuer)
                 .issueTime(now)
                 .expirationTime(expiryDate)
-                .jwtID(UUID.randomUUID().toString());
+                .jwtID(jti);
 
         if (extraClaims != null) {
             extraClaims.forEach(claimsBuilder::claim);
@@ -93,7 +106,7 @@ public class JwtService {
         SignedJWT signedJWT = new SignedJWT(header, claimsBuilder.build());
         try {
             signedJWT.sign(new MACSigner(secretKeyBytes));
-            return signedJWT.serialize();
+            return new GeneratedAccessToken(signedJWT.serialize(), jti, expiryDate.toInstant());
         } catch (JOSEException e) {
             throw new JwtAuthenticationException("Failed to sign JWT token", e);
         }
